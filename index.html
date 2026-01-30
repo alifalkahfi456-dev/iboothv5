@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>iBooth Pro Ultra | Aesthetic UI</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-url: url('https://files.catbox.moe/q3lcv3.jpeg');
+            --glass: rgba(255, 255, 255, 0.1);
+            --neon: 0 0 15px rgba(255, 255, 255, 0.5);
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; margin: 0; padding: 0; }
+        body, html { height: 100vh; width: 100vw; font-family: 'Plus Jakarta Sans', sans-serif; color: white; overflow: hidden; background: #000; }
+
+        #master-bg { position: fixed; inset: 0; background: var(--bg-url) center/cover no-repeat; z-index: 1; transition: 0.8s ease; }
+        .overlay { position: fixed; inset: 0; backdrop-filter: blur(40px) brightness(0.6); background: rgba(0, 0, 0, 0.3); z-index: 2; }
+
+        .app-container { position: relative; z-index: 10; height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 40px 20px 50px 20px; }
+
+        /* Camera Box - Neon Style */
+        .cam-wrapper {
+            width: 100%; max-width: 320px; aspect-ratio: 1/1;
+            background: #000; border-radius: 40px; overflow: hidden;
+            border: 2px solid rgba(255, 255, 255, 0.15); position: relative;
+            box-shadow: var(--neon);
+        }
+        video { width: 100%; height: 100%; object-fit: cover; transition: 0.5s cubic-bezier(0.23, 1, 0.32, 1); }
+        .mirror { transform: scaleX(-1); }
+
+        /* Filter Logic */
+        .f-bw { filter: grayscale(1) contrast(1.2); }
+        .f-rona { filter: saturate(1.8) contrast(1.1) brightness(1.1); }
+        .f-retro { filter: sepia(0.4) contrast(0.9) brightness(1.1); }
+        .ultra { transform: scale(0.75) !important; border-radius: 30px; }
+        .ultra.mirror { transform: scaleX(-0.75) scaleY(0.75) !important; }
+
+        /* Floating Control Dock */
+        .dock {
+            background: rgba(255, 255, 255, 0.08); backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 8px 15px; border-radius: 30px; display: flex; gap: 10px;
+        }
+        .btn-action {
+            width: 45px; height: 45px; border-radius: 50%; border: none;
+            background: var(--glass); color: white; cursor: pointer;
+            font-size: 0.7rem; font-weight: 800; transition: 0.3s;
+        }
+        .btn-action.active { background: white; color: black; box-shadow: 0 0 15px white; }
+
+        .shutter-btn {
+            width: 80px; height: 80px; border-radius: 50%; border: 4px solid white;
+            display: flex; justify-content: center; align-items: center; cursor: pointer;
+            box-shadow: 0 0 20px rgba(255,255,255,0.4);
+        }
+        .shutter-inner { width: 62px; height: 62px; border-radius: 50%; background: white; }
+
+        /* Modal Preview & Gallery Frame */
+        #modal {
+            position: fixed; inset: 0; z-index: 100; display: none;
+            flex-direction: column; align-items: center; justify-content: center;
+            backdrop-filter: blur(60px) brightness(0.5);
+        }
+
+        .frame-preview-box {
+            width: 280px; padding: 15px; border-radius: 25px;
+            background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.1);
+            display: flex; flex-direction: column; align-items: center; gap: 15px;
+        }
+
+        .frame-gallery {
+            display: flex; gap: 10px; overflow-x: auto; width: 100%;
+            padding: 5px; scrollbar-width: none;
+        }
+        .frame-gallery::-webkit-scrollbar { display: none; }
+        
+        .frame-opt {
+            min-width: 45px; height: 45px; border-radius: 12px; border: 2px solid transparent;
+            cursor: pointer; flex-shrink: 0; transition: 0.3s;
+        }
+        .frame-opt.active { border-color: #00fff2; transform: scale(1.1); }
+
+        .strip-scroll {
+            width: 180px; height: 400px; overflow-y: scroll;
+            scroll-snap-type: y mandatory; border-radius: 15px; padding: 10px;
+        }
+        .strip-content { display: flex; flex-direction: column; gap: 8px; padding: 10px; transition: 0.4s; }
+        .strip-content img { width: 100%; aspect-ratio: 1/1; object-fit: cover; scroll-snap-align: start; }
+
+        .btn-save {
+            background: white; color: black; border: none; padding: 16px 40px;
+            border-radius: 40px; font-weight: 800; font-size: 0.85rem; width: 240px;
+            margin-top: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        #flash { position: fixed; inset: 0; background: white; opacity: 0; z-index: 999; pointer-events: none; }
+        #count { position: absolute; inset: 0; display: flex; justify-content: center; align-items: center; font-size: 6rem; font-weight: 800; }
+    </style>
+</head>
+<body>
+
+<div id="master-bg"></div>
+<div class="overlay"></div>
+<div id="flash"></div>
+
+<div class="app-container">
+    <div style="font-size: 0.6rem; letter-spacing: 6px; font-weight: 800; color: rgba(255,255,255,0.4);">iBOOTH PRO ULTIMATE</div>
+
+    <div class="cam-wrapper">
+        <video id="v" autoplay playsinline class="mirror"></video>
+        <div id="count"></div>
+    </div>
+
+    <div class="dock" id="filter-dock">
+        <button class="btn-action" onclick="setF('f-bw', this)">BW</button>
+        <button class="btn-action" onclick="setF('f-rona', this)">RONA</button>
+        <button class="btn-action" onclick="setF('f-retro', this)">RETRO</button>
+    </div>
+
+    <div style="display: flex; gap: 20px; align-items: center;">
+        <button id="f-btn" class="btn-action" onclick="tglFlash()">⚡</button>
+        <div class="shutter-btn" onclick="startCapturing()"><div class="shutter-inner"></div></div>
+        <button class="btn-action" onclick="swap()">🔄</button>
+        <button id="w-btn" class="btn-action" onclick="tglWide()">0.5</button>
+    </div>
+</div>
+
+<div id="modal">
+    <div class="frame-preview-box">
+        <div style="font-size: 0.7rem; font-weight: 800; width: 100%;">GALLERY FRAME</div>
+        <div class="frame-gallery">
+            <div class="frame-opt active" style="background: white;" onclick="setFrame('white', this)"></div>
+            <div class="frame-opt" style="background: #1a1a1a;" onclick="setFrame('black', this)"></div>
+            <div class="frame-opt" style="background: linear-gradient(45deg, #ff9a9e, #fad0c4);" onclick="setFrame('pink', this)"></div>
+            <div class="frame-opt" style="background: linear-gradient(45deg, #a1c4fd, #c2e9fb);" onclick="setFrame('holo', this)"></div>
+            <div class="frame-opt" style="background: linear-gradient(45deg, #f6d365, #fda085);" onclick="setFrame('gold', this)"></div>
+        </div>
+
+        <div class="strip-scroll" id="scr">
+            <div class="strip-content" id="stp" style="background: white;"></div>
+        </div>
+    </div>
+
+    <button class="btn-save" onclick="downloadResult()">SAVE COLLECTION</button>
+    <label class="btn-save" style="background: rgba(255,255,255,0.1); color: white; border: 1px solid rgba(255,255,255,0.2);">
+        CUSTOM BG <input type="file" accept="image/*" style="display:none" onchange="upBG(this)">
+    </label>
+    <button onclick="location.reload()" style="background:none; border:none; color:white; opacity:0.3; font-size:0.6rem; margin-top:10px;">RETAKE</button>
+</div>
+
+<canvas id="cvs" style="display:none"></canvas>
+
+<script>
+    const v = document.getElementById('v'), count = document.getElementById('count'), stp = document.getElementById('stp'), mbg = document.getElementById('master-bg');
+    let photos = [], curF = '', isFlash = false, isWide = false, isFront = true, currentFrame = 'white';
+
+    async function init(mode) {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: mode } });
+        v.srcObject = stream;
+        updateUI();
+    }
+    init('user');
+
+    function swap() { isFront = !isFront; init(isFront ? 'user' : 'environment'); }
+    function tglFlash() { isFlash = !isFlash; document.getElementById('f-btn').classList.toggle('active'); }
+    function tglWide() { isWide = !isWide; document.getElementById('w-btn').classList.toggle('active'); updateUI(); }
+
+    function setF(f, b) {
+        if(curF === f) { curF = ''; b.classList.remove('active'); }
+        else {
+            document.querySelectorAll('#filter-dock .btn-action').forEach(o => o.classList.remove('active'));
+            curF = f; b.classList.add('active');
+        }
+        updateUI();
+    }
+
+    function updateUI() {
+        let classes = [];
+        if(isFront) classes.push('mirror');
+        if(curF) classes.push(curF);
+        if(isWide) classes.push('ultra');
+        v.className = classes.join(' ');
+    }
+
+    function setFrame(type, b) {
+        document.querySelectorAll('.frame-opt').forEach(o => o.classList.remove('active'));
+        b.classList.add('active');
+        currentFrame = type;
+        const colors = {
+            white: 'white', black: '#1a1a1a', 
+            pink: 'linear-gradient(45deg, #ff9a9e, #fad0c4)', 
+            holo: 'linear-gradient(45deg, #a1c4fd, #c2e9fb)',
+            gold: 'linear-gradient(45deg, #f6d365, #fda085)'
+        };
+        stp.style.background = colors[type];
+    }
+
+    function upBG(i) {
+        if(i.files[0]) {
+            const r = new FileReader();
+            r.onload = (e) => mbg.style.backgroundImage = `url(${e.target.result})`;
+            r.readAsDataURL(i.files[0]);
+        }
+    }
+
+    async function startCapturing() {
+        photos = []; stp.innerHTML = '';
+        for(let i=0; i<4; i++) {
+            for(let c=3; c>0; c--) { count.innerText = c; await new Promise(r => setTimeout(r, 800)); }
+            count.innerText = '';
+            if(isFlash) {
+                document.getElementById('flash').style.opacity = 1;
+                setTimeout(() => document.getElementById('flash').style.opacity = 0, 100);
+            }
+            snap();
+            await new Promise(r => setTimeout(r, 500));
+        }
+        document.getElementById('modal').style.display = 'flex';
+    }
+
+    function snap() {
+        const c = document.getElementById('cvs'), x = c.getContext('2d');
+        c.width = 1000; c.height = 1000;
+        if(curF === 'f-bw') x.filter = 'grayscale(1) contrast(1.2)';
+        if(curF === 'f-rona') x.filter = 'saturate(1.8) contrast(1.1) brightness(1.1)';
+        if(curF === 'f-retro') x.filter = 'sepia(0.4) contrast(0.9) brightness(1.1)';
+        if(isFront) { x.translate(1000, 0); x.scale(-1, 1); }
+        const s = isWide ? 750 : 1000; const o = (1000-s)/2;
+        x.drawImage(v, o, o, s, s);
+        const data = c.toDataURL('image/jpeg', 0.9);
+        photos.push(data);
+        const img = document.createElement('img'); img.src = data; stp.appendChild(img);
+    }
+
+    function downloadResult() {
+        const f = document.createElement('canvas'), x = f.getContext('2d');
+        f.width = 1080; f.height = 1920;
+        const bgImg = new Image();
+        bgImg.src = window.getComputedStyle(mbg).backgroundImage.slice(5, -2);
+        bgImg.onload = () => {
+            x.drawImage(bgImg, 0, 0, 1080, 1920);
+            const sw = 450, sh = 1650, sx = (1080-sw)/2, sy = (1920-sh)/2;
+            
+            // Draw Selected Frame
+            if(currentFrame === 'white') x.fillStyle = "white";
+            else if(currentFrame === 'black') x.fillStyle = "#1a1a1a";
+            else {
+                const grd = x.createLinearGradient(sx, sy, sx+sw, sy+sh);
+                if(currentFrame === 'pink') { grd.addColorStop(0, '#ff9a9e'); grd.addColorStop(1, '#fad0c4'); }
+                if(currentFrame === 'holo') { grd.addColorStop(0, '#a1c4fd'); grd.addColorStop(1, '#c2e9fb'); }
+                if(currentFrame === 'gold') { grd.addColorStop(0, '#f6d365'); grd.addColorStop(1, '#fda085'); }
+                x.fillStyle = grd;
+            }
+            
+            x.shadowBlur = 40; x.shadowColor = "rgba(0,0,0,0.5)";
+            x.fillRect(sx, sy, sw, sh);
+            x.shadowBlur = 0;
+
+            let loaded = 0;
+            photos.forEach((src, i) => {
+                const img = new Image(); img.src = src;
+                img.onload = () => {
+                    x.drawImage(img, sx+25, sy+30+(i*400), 400, 400);
+                    if(++loaded === 4) {
+                        const a = document.createElement('a'); a.download = 'iboot-pro-aesthetic.jpg';
+                        a.href = f.toDataURL('image/jpeg', 0.95); a.click();
+                    }
+                };
+            });
+        };
+    }
+</script>
+</body>
+</html>
